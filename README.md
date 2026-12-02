@@ -50,6 +50,13 @@ and pretty-printing configurations. Pull requests run the full macOS build and
 Android probes before merge. Automation attempts new upstream versions; it cannot
 automatically repair incompatible source or binary APIs.
 
+The `android-11` patchset targets upstream `271.3588.0`. JetBrains moved
+its importer implementation out of the public tree in `88848ea26b15`. For
+this exact upstream source revision, the recipe uses the checksum-verified
+last public importer snapshot `8310122701c8`, then compiles the patched code
+against the new distribution. The regular Apple Silicon Android validation
+still gates publication.
+
 Update the patch sources and compiler dependency pins together when necessary.
 Changing the recipe produces a new release identity for the same upstream build,
 so a corrected patchset can be released without overwriting an existing archive.

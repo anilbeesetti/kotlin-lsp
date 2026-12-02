@@ -775,9 +775,9 @@
  // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 +@file:OptIn(org.jetbrains.kotlin.analysis.api.KaExperimentalApi::class, org.jetbrains.kotlin.analysis.api.KaIdeApi::class)
  package org.jetbrains.kotlin.idea.completion.impl.k2
-
+ 
  import com.intellij.codeInsight.completion.CompletionResultSet
-@@ -411,9 +412,10 @@
+@@ -426,9 +427,10 @@
   */
  private class ParallelCompletionRunner : K2CompletionRunner {
      private companion object {
@@ -786,12 +786,12 @@
 -        private const val MAX_CONCURRENT_COMPLETION_THREADS = 4
 +        // Each worker builds an analysis context even when most member-completion sections are empty.
 +        private const val MAX_CONCURRENT_COMPLETION_THREADS = 1
-+        // ponytail: one shared producer bounds overlapping requests; revisit for concurrent completion throughput.
++        // One shared producer bounds overlapping requests; revisit for concurrent completion throughput.
 +        private val completionDispatcher = Dispatchers.Default.limitedParallelism(MAX_CONCURRENT_COMPLETION_THREADS)
      }
-
+ 
      private val maxCompletionThreads
-@@ -543,7 +545,7 @@
+@@ -562,7 +564,7 @@
          return try {
              runBlockingCancellable {
                  repeat(maxCompletionThreads.coerceAtMost(sectionsWithSinks.size)) { _ ->
@@ -991,14 +991,3 @@
 
      override fun dropCaches(): KotlinFirCache =
          KotlinFirCacheImpl(newStorage())
---- a/zed-completion/K2CompletionRunner.kt
-+++ b/zed-completion/K2CompletionRunner.kt
-@@ -203,7 +203,7 @@
-                 // TODO: calculate actual types for callable references correctly and use information about expected type
-                 positionContext is KotlinCallableReferencePositionContext -> null
-                 nameExpression.expectedType != null -> nameExpression.expectedType
--                nameExpressionParent is KtBinaryExpression -> getEqualityExpectedType(nameExpression)
-+                nameExpressionParent is KtBinaryExpression -> getEqualityExpectedType(nameExpression, nameExpressionParent)
-                 nameExpressionParent is KtCollectionLiteralExpression -> getAnnotationLiteralExpectedType(nameExpressionParent)
-                 nameExpressionParent is KtThrowExpression -> {
-                     typeCreator.classType(StandardClassIds.Throwable)

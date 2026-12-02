@@ -172,9 +172,9 @@ def prepare_source(temporary):
         ("JetBrains/intellij-community", "f21a5eeb8c857a3cb23ba35e0cacf44769c86e16",
          "plugins/kotlin/completion/impl-k2/src/org/jetbrains/kotlin/idea/completion/impl/k2/KotlinFirCompletionParameters.kt",
          "913ca2f84f09b313851e209a784b692ecb139ffaf8c55cd4bee789df420d6267"),
-        ("JetBrains/intellij-community", "f21a5eeb8c857a3cb23ba35e0cacf44769c86e16",
+        ("JetBrains/intellij-community", "82ab6aab10c9ff090705b5db2b203269d9856363",
          "plugins/kotlin/completion/impl-k2/src/org/jetbrains/kotlin/idea/completion/impl/k2/K2CompletionRunner.kt",
-         "3554a0255e02bdcb7cde32d5e12f5c47aa1a1e4ebfef7f5312452abcdb567cbc"),
+         "6b5eda4b963d552d25235a6ed7387721718da7cf282e089a4a28fb8b4b5665bd"),
     ):
         name = Path(path).name
         upstream = download(f"{revision}-{name}", f"https://raw.githubusercontent.com/{repository}/{revision}/{path}", checksum)

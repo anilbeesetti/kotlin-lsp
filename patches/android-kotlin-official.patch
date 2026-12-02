@@ -374,14 +374,15 @@
 +}
 --- a/features-impl/common/src/com/jetbrains/ls/api/features/impl/common/rename/LSRenameProviderBase.kt
 +++ b/features-impl/common/src/com/jetbrains/ls/api/features/impl/common/rename/LSRenameProviderBase.kt
-@@ -3,12 +3,14 @@
-
+@@ -3,6 +3,7 @@
+ 
  import com.intellij.codeInsight.TargetElementUtil
  import com.intellij.openapi.application.readAction
 +import com.intellij.openapi.roots.ProjectFileIndex
+ import com.intellij.openapi.util.TextRange
  import com.intellij.openapi.vfs.findDocument
  import com.intellij.openapi.vfs.findPsiFile
- import com.intellij.psi.PsiElement
+@@ -10,6 +11,7 @@
  import com.intellij.psi.PsiFile
  import com.intellij.psi.util.PsiUtilCore
  import com.intellij.refactoring.rename.HeadlessRenameProcessor
@@ -389,15 +390,15 @@
  import com.jetbrains.ls.api.core.LSServer
  import com.jetbrains.ls.api.core.processors.LSRenameCustomizer
  import com.jetbrains.ls.api.core.processors.LSRenameProcessor
-@@ -31,6 +33,7 @@
+@@ -32,6 +34,7 @@
  import com.jetbrains.lsp.protocol.PrepareRenameRequestType
  import com.jetbrains.lsp.protocol.PrepareRenameResult
  import com.jetbrains.lsp.protocol.RenameParams
 +import com.jetbrains.lsp.protocol.RenameRequestType
  import com.jetbrains.lsp.protocol.WorkspaceEdit
-
+ 
  abstract class LSRenameProviderBase(
-@@ -42,6 +45,16 @@
+@@ -43,6 +46,16 @@
      context(server: LSServer, handlerContext: LspHandlerContext)
      override suspend fun rename(params: RenameParams): WorkspaceEdit {
          val changes = server.withWriteAnalysisContext {
@@ -414,7 +415,7 @@
              val processor = context(project) { prepareRenameProcessor(params, renameCustomizer) }
                  ?: return@withWriteAnalysisContext emptyList()
              doRefactoring(processor, DiffGranularity.CHARACTER, null, showNotificationWithError = false)
-@@ -60,7 +73,7 @@
+@@ -61,7 +74,7 @@
                  val offset = document.offsetByPosition(params.position)
                  val psiFile = virtualFile.findPsiFile(project) ?: return@readAction null
                  val target = renameCustomizer.extractTargets(psiFile, offset).firstOrNull()
@@ -423,7 +424,7 @@
                      throwLspError(PrepareRenameRequestType, "This element cannot be renamed", Unit, ErrorCodes.InvalidParams, null)
                  }
                  val adjustedOffset = TargetElementUtil.adjustOffset(psiFile, document, offset)
-@@ -91,6 +104,7 @@
+@@ -98,6 +111,7 @@
                  val virtualFile = params.oldUri.findVirtualFile() ?: return@readAction null
                  val psiFile = virtualFile.findPsiFile(project) ?: return@readAction null
                  val target = getTargetClass(psiFile, nameChange.oldName.fileName) ?: psiFile
@@ -431,8 +432,8 @@
                  val newName = if (target is PsiFile) nameChange.newName.fullName() else nameChange.newName.fileName
                  LSRenameProcessor.create(RenameContext(target, newName))
              } ?: return@withWriteAnalysisContext null
-@@ -104,3 +118,10 @@
-
+@@ -111,3 +125,10 @@
+ 
      protected abstract fun getTargetClass(psiFile: PsiFile, name: String): PsiElement?
  }
 +
@@ -449,7 +450,7 @@
 +@file:OptIn(EntityStorageInstrumentationApi::class)
 +
  package com.jetbrains.ls.api.features.impl.kotlin.configuration
-
+ 
  import com.intellij.openapi.application.Application
  import com.intellij.openapi.project.Project
 +import com.intellij.platform.workspace.storage.ImmutableEntityStorage
@@ -457,9 +458,9 @@
 +import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
 +import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStorageInstrumentation
  import com.intellij.psi.PsiComment
+ import com.jetbrains.analyzer.api.AnalyzerContextKind
  import com.jetbrains.analyzer.api.AnalyzerFileSystems
- import com.jetbrains.analyzer.bootstrap.AnalyzerContainerBuilder
-@@ -61,6 +67,8 @@
+@@ -72,6 +78,8 @@
  val LSKotlinLanguageConfiguration: LSConfigurationPiece = LSConfigurationPiece(
      entries = listOf(
          WorkspaceComponentEntry { KotlinWorkspaceComponent },
@@ -468,17 +469,17 @@
          KotlinFirCacheEntry { KotlinFirCacheImpl.new() },
          LSKotlinOrganizeImportsCodeActionProvider,
          LSKotlinCompletionProvider,
-@@ -119,14 +127,25 @@
-
+@@ -144,14 +152,25 @@
+ 
  private data class KotlinWorkspaceState(
      val caches: KotlinWorkspaceModelCaches? = null,
 +    val entities: ImmutableEntityStorage? = null,
  )
-
+ 
  private object KotlinWorkspaceComponent : WorkspaceComponent<KotlinWorkspaceState> {
      override fun init(configData: LSConfigurationData): KotlinWorkspaceState =
          KotlinWorkspaceState()
-
+ 
 -    override fun workspaceModelChanged(workspaceModel: WorkspaceModelSnapshot, state: KotlinWorkspaceState): KotlinWorkspaceState =
 -        KotlinWorkspaceState(createKotlinWorkspaceModelCaches(AnalyzerContext.current.project))
 +    override fun workspaceModelChanged(workspaceModel: WorkspaceModelSnapshot, state: KotlinWorkspaceState): KotlinWorkspaceState {
@@ -493,7 +494,7 @@
 +            createKotlinWorkspaceModelCaches(AnalyzerContext.current.project), current
 +        )
 +    }
-
+ 
      override suspend fun registerInApplicationContainer(
          builder: AnalyzerContainerBuilder,
 --- /dev/null
@@ -774,9 +775,9 @@
  // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 +@file:OptIn(org.jetbrains.kotlin.analysis.api.KaExperimentalApi::class, org.jetbrains.kotlin.analysis.api.KaIdeApi::class)
  package org.jetbrains.kotlin.idea.completion.impl.k2
-
+ 
  import com.intellij.codeInsight.completion.CompletionResultSet
-@@ -411,9 +412,10 @@
+@@ -426,9 +427,10 @@
   */
  private class ParallelCompletionRunner : K2CompletionRunner {
      private companion object {
@@ -785,12 +786,12 @@
 -        private const val MAX_CONCURRENT_COMPLETION_THREADS = 4
 +        // Each worker builds an analysis context even when most member-completion sections are empty.
 +        private const val MAX_CONCURRENT_COMPLETION_THREADS = 1
-+        // ponytail: one shared producer bounds overlapping requests; revisit for concurrent completion throughput.
++        // One shared producer bounds overlapping requests; revisit for concurrent completion throughput.
 +        private val completionDispatcher = Dispatchers.Default.limitedParallelism(MAX_CONCURRENT_COMPLETION_THREADS)
      }
-
+ 
      private val maxCompletionThreads
-@@ -543,7 +545,7 @@
+@@ -562,7 +564,7 @@
          return try {
              runBlockingCancellable {
                  repeat(maxCompletionThreads.coerceAtMost(sectionsWithSinks.size)) { _ ->
@@ -990,14 +991,3 @@
 
      override fun dropCaches(): KotlinFirCache =
          KotlinFirCacheImpl(newStorage())
---- a/zed-completion/K2CompletionRunner.kt
-+++ b/zed-completion/K2CompletionRunner.kt
-@@ -203,7 +203,7 @@
-                 // TODO: calculate actual types for callable references correctly and use information about expected type
-                 positionContext is KotlinCallableReferencePositionContext -> null
-                 nameExpression.expectedType != null -> nameExpression.expectedType
--                nameExpressionParent is KtBinaryExpression -> getEqualityExpectedType(nameExpression)
-+                nameExpressionParent is KtBinaryExpression -> getEqualityExpectedType(nameExpression, nameExpressionParent)
-                 nameExpressionParent is KtCollectionLiteralExpression -> getAnnotationLiteralExpectedType(nameExpressionParent)
-                 nameExpressionParent is KtThrowExpression -> {
-                     typeCreator.classType(StandardClassIds.Throwable)

@@ -19,14 +19,14 @@ from release import PATCH_REVISION, read_plan
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 DEPENDENCIES = Path(os.environ.get("KODA_TOOL_DEPENDENCIES", REPOSITORY / "target/android-ide/dependencies"))
-OFFICIAL_VERSION = "271.2085.0"
+OFFICIAL_VERSION = "271.3588.0"
 OFFICIAL_REVISION = OFFICIAL_VERSION + "+" + PATCH_REVISION
-OFFICIAL_SHA256 = "2d22388f58be6f4dfa7a8f18c1e231871164dcacc16e407559029d7232816b4a"
+OFFICIAL_SHA256 = "db72f02b4a70936133d66ffbe7540bbed1da3740ab4822dc6684edd04e51b296"
 OFFICIAL_ARCHIVE = f"kotlin-server-{OFFICIAL_VERSION}-aarch64.sit"
 OFFICIAL_URL = f"https://download.jetbrains.com/language-server/kotlin-server/{OFFICIAL_VERSION}/{OFFICIAL_ARCHIVE}"
 OFFICIAL_INSTALLATION = DEPENDENCIES / f"kotlin-lsp-{OFFICIAL_REVISION}"
-SOURCE_URL = "https://codeload.github.com/Kotlin/kotlin-lsp/tar.gz/ce29f8446ba2d60ba914d23dd8ddf2f1b410dc6e"
-SOURCE_SHA256 = "ecef82afcf0e7e4f58ce84699b4cee819db035d875c275496d35114b1e115816"
+SOURCE_URL = "https://codeload.github.com/Kotlin/kotlin-lsp/tar.gz/8146e8634a426dc71e8d33cdfb7edfaf2cea70cd"
+SOURCE_SHA256 = "82701a9d9b07e6b6cca58b3e8a7338f586d3bda81c98e5623ec28581300c3bf1"
 PATCHES = REPOSITORY / "patches"
 OFFICIAL_MODEL_MODULE = "plugins/kotlin.lsp/lib/modules/language-server.workspace-import.jar"
 OFFICIAL_JAVA_MODULE = "plugins/java-base.lsp/lib/modules/language-server.api.features.impl.java-base.jar"
@@ -147,17 +147,34 @@ def prepare_source(temporary):
     with tarfile.open(archive) as source_archive:
         source_archive.extractall(source_parent, filter="data")
     source, = source_parent.iterdir()
+    # JetBrains moved the build-tool implementation out of the public tree.
+    # This is the final public importer revision, immediately before the move.
+    if SOURCE_URL.endswith("/8146e8634a426dc71e8d33cdfb7edfaf2cea70cd") and not (source / "workspace-import").exists():
+        importer_commit = "8310122701c86d15ce53c624502677551c4dc771"
+        importer_archive = download(
+            f"kotlin-lsp-importer-{importer_commit}.tar.gz",
+            f"https://codeload.github.com/Kotlin/kotlin-lsp/tar.gz/{importer_commit}",
+            "fe7f911f7425d4f63369fa094a8369665adb1bc36ef81cd2b1248cc43cb643d6",
+        )
+        with tarfile.open(importer_archive) as archive:
+            prefix = f"kotlin-lsp-{importer_commit}/workspace-import/"
+            members = [member for member in archive if member.name.startswith(prefix)]
+            if not members:
+                raise RuntimeError("Pinned public importer sources are missing")
+            archive.extractall(temporary / "importer-baseline", members=members, filter="data")
+        shutil.move(temporary / "importer-baseline" / f"kotlin-lsp-{importer_commit}" / "workspace-import",
+                    source / "workspace-import")
     (source / "zed-completion").mkdir()
     for repository, revision, path, checksum in (
-        ("JetBrains/kotlin", "7835533005e2359b3a9d5bb767337082e6f6bcbc",
+        ("JetBrains/kotlin", "4783d738c7e70367deb6adcd7066d7975216c211",
          "analysis/analysis-api-fir/src/org/jetbrains/kotlin/analysis/api/fir/components/KaFirCompletionCandidateChecker.kt",
-         "7518e9de59e4e8ffce0f1544034f6ff1a1fbb6255de380083a03480c7041d055"),
+         "e7cacf4541be8d9f44dc5ecc912742adf4fb02e280034925f2a143c657603356"),
         ("JetBrains/intellij-community", "f21a5eeb8c857a3cb23ba35e0cacf44769c86e16",
          "plugins/kotlin/completion/impl-k2/src/org/jetbrains/kotlin/idea/completion/impl/k2/KotlinFirCompletionParameters.kt",
          "913ca2f84f09b313851e209a784b692ecb139ffaf8c55cd4bee789df420d6267"),
-        ("JetBrains/intellij-community", "f21a5eeb8c857a3cb23ba35e0cacf44769c86e16",
+        ("JetBrains/intellij-community", "82ab6aab10c9ff090705b5db2b203269d9856363",
          "plugins/kotlin/completion/impl-k2/src/org/jetbrains/kotlin/idea/completion/impl/k2/K2CompletionRunner.kt",
-         "3554a0255e02bdcb7cde32d5e12f5c47aa1a1e4ebfef7f5312452abcdb567cbc"),
+         "6b5eda4b963d552d25235a6ed7387721718da7cf282e089a4a28fb8b4b5665bd"),
     ):
         name = Path(path).name
         upstream = download(f"{revision}-{name}", f"https://raw.githubusercontent.com/{repository}/{revision}/{path}", checksum)
